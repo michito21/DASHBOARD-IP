@@ -1,57 +1,103 @@
 "use client";
 
 import {
+  useState,
   useEffect,
   useTransition,
   useSyncExternalStore,
 } from "react";
 
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+
+import {
+  RefreshCw,
+  Users,
+  MessageCircle,
+  CalendarCheck,
+  GraduationCap,
+  UserCheck,
+  TrendingUp,
+} from "lucide-react";
+
+import { refreshOverview } from "@/app/dashboard/actions";
 
 import StageFilter from "./StageFilter";
 import DateRangeFilter from "./DateRangeFilter";
 import AssignmentPanel from "./AssignmentPanel";
 import StageFlowPanel from "./StageFlowPanel";
 import DashboardAccordion from "./DashboardAccordion";
+import ManagementCharts from "./ManagementCharts";
 
-import type { getOverview } from "@/lib/metrics/overview";
-
+import DashboardNavigation, {
+  type DashboardView,
+} from "./DashboardNavigation";
 
 import ResponsePanel, {
   ResponseTimePanel,
 } from "./ResponsePanel";
 
+import type { getOverview } from "@/lib/metrics/overview";
+
 type Overview = Awaited<ReturnType<typeof getOverview>>;
 
 const STORAGE_KEY = "ip-dashboard-hidden-stages";
 
+// ========================================
+// FILTROS PERSISTENTES
+// ========================================
+
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
-  window.addEventListener("ip-stage-filter", callback);
+
+  window.addEventListener(
+    "ip-stage-filter",
+    callback
+  );
 
   return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener("ip-stage-filter", callback);
+    window.removeEventListener(
+      "storage",
+      callback
+    );
+
+    window.removeEventListener(
+      "ip-stage-filter",
+      callback
+    );
   };
 }
 
 function getSnapshot() {
   try {
-    return localStorage.getItem(STORAGE_KEY) ?? "[]";
+    return localStorage.getItem(
+      STORAGE_KEY
+    ) ?? "[]";
   } catch {
     return "[]";
   }
 }
+
+// ========================================
+// COMPONENTE PRINCIPAL
+// ========================================
 
 export default function OverviewPanel({
   data,
 }: {
   data: Overview;
 }) {
+
   const router = useRouter();
 
-  const [pending, startTransition] = useTransition();
+  const [activeView, setActiveView] =
+    useState<DashboardView>("general");
+
+  const [pending, startTransition] =
+    useTransition();
+
+  // ======================================
+  // CONFIGURACIÓN DE ETAPAS OCULTAS
+  // ======================================
 
   const stored = useSyncExternalStore(
     subscribe,
@@ -69,6 +115,7 @@ export default function OverviewPanel({
         item => typeof item === "number"
       );
     }
+
   } catch {
     hidden = [];
   }
@@ -84,79 +131,202 @@ export default function OverviewPanel({
     );
   }
 
-  // Actualización automática cada cinco minutos.
+  // ======================================
+  // ACTUALIZACIÓN MANUAL
+  // ======================================
+
+  function handleRefresh() {
+    startTransition(async () => {
+      await refreshOverview();
+    });
+  }
+
+  // ======================================
+  // ACTUALIZACIÓN AUTOMÁTICA CADA 5 MINUTOS
+  // ======================================
+
   useEffect(() => {
+
     const timer = setInterval(() => {
+
       if (
         !pending &&
         document.visibilityState === "visible"
       ) {
-        startTransition(() => router.refresh());
+
+        startTransition(() => {
+          router.refresh();
+        });
+
       }
+
     }, 300000);
 
     return () => clearInterval(timer);
+
   }, [router, pending]);
 
-  // Indicadores generales del periodo.
+  // ======================================
+  // INDICADORES GERENCIALES
+  // ======================================
+
   const cards = [
+
     {
       label: "Leads ingresados",
+
       value: data.totalLeads,
+
+      description:
+        "Nuevos prospectos del periodo",
+
+      icon: Users,
+
+      color: "bg-blue-50 text-blue-700",
     },
+
+    {
+      label: "Tasa de respuesta",
+
+      value: data.response?.contacted
+        ? `${data.response.responseRate}%`
+        : "—",
+
+      description: data.response
+        ? `${data.response.responded} de ${data.response.contacted} contactados`
+        : "Información no disponible",
+
+      icon: MessageCircle,
+
+      color: "bg-cyan-50 text-cyan-700",
+    },
+
+    {
+      label: "Llegaron a cita",
+
+      value: data.appointments,
+
+      description:
+        "Entradas a cita de leads nuevos",
+
+      icon: CalendarCheck,
+
+      color: "bg-amber-50 text-amber-700",
+    },
+
     {
       label: "Matrículas del periodo",
+
       value: data.enrollments,
+
+      description:
+        "Incluye prospectos anteriores",
+
+      icon: GraduationCap,
+
+      color: "bg-emerald-50 text-emerald-700",
     },
+
     {
-      label: "Leads convertidos",
+      label: "Nuevos leads matriculados",
+
       value: data.converted,
+
+      description:
+        "Leads ingresados en el periodo",
+
+      icon: UserCheck,
+
+      color: "bg-violet-50 text-violet-700",
     },
+
     {
-      label: "Conversión",
+      label: "Conversión de nuevos leads",
+
       value: `${data.conversion}%`,
+
+      description:
+        "Matriculados / leads nuevos",
+
+      icon: TrendingUp,
+
+      color: "bg-indigo-50 text-indigo-700",
     },
+
   ];
 
-  // Etapas seleccionadas para el gráfico actual.
+  // ======================================
+  // ETAPAS VISIBLES
+  // ======================================
+
   const visible = data.stages.filter(
     stage => !hidden.includes(stage.id)
   );
 
+  // ======================================
+  // INTERFAZ
+  // ======================================
+
   return (
+
     <>
-      {/* ENCABEZADO */}
+
+      {/* ================================== */}
+      {/* ENCABEZADO PRINCIPAL               */}
+      {/* ================================== */}
 
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
 
         <div>
-          <h1 className="text-3xl font-bold">
+
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+
             Dashboard Comercial IP
+
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            EMBUDO IP · Actualización cada 5 minutos
+
+            Instituto Politécnico · EMBUDO IP
+
           </p>
+
         </div>
 
         <button
-          onClick={() =>
-            startTransition(() => router.refresh())
-          }
+          type="button"
+          onClick={handleRefresh}
           disabled={pending}
-          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm hover:bg-slate-100 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-slate-100 disabled:opacity-50"
         >
+
           <RefreshCw
             size={16}
-            className={pending ? "animate-spin" : ""}
+            className={
+              pending ? "animate-spin" : ""
+            }
           />
 
-          {pending ? "Actualizando..." : "Actualizar"}
+          {pending
+            ? "Actualizando..."
+            : "Actualizar"}
+
         </button>
 
       </header>
 
-      {/* FILTRO GLOBAL DE FECHAS */}
+      {/* ================================== */}
+      {/* NAVEGACIÓN PRINCIPAL               */}
+      {/* ================================== */}
+
+      <DashboardNavigation
+        active={activeView}
+        onChange={setActiveView}
+      />
+
+      {/* ================================== */}
+      {/* FILTRO GLOBAL DE FECHAS            */}
+      {/* ================================== */}
 
       <DateRangeFilter
         key={`${data.dateFrom}-${data.dateTo}`}
@@ -165,178 +335,449 @@ export default function OverviewPanel({
         today={data.today}
       />
 
-      {/* ÚLTIMA SINCRONIZACIÓN */}
+      {/* ================================== */}
+      {/* PERIODO Y ÚLTIMA ACTUALIZACIÓN     */}
+      {/* ================================== */}
 
-      <p className="mb-4 text-xs text-slate-500">
-        Última actualización:{" "}
-        {new Date(data.updatedAt).toLocaleString("es-PE", {
-          timeZone: "America/Lima",
-        })}
-      </p>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
 
-      {/* INDICADORES PRINCIPALES */}
+        <p className="text-xs text-slate-500">
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          Periodo:{" "}
 
-        {cards.map(card => (
-          <div
-            key={card.label}
-            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-          >
-            <p className="text-sm text-slate-500">
-              {card.label}
-            </p>
+          {new Date(
+            `${data.dateFrom}T00:00:00-05:00`
+          ).toLocaleDateString("es-PE", {
+            timeZone: "America/Lima",
+          })}
 
-            <p className="mt-3 text-3xl font-bold text-blue-900">
-              {card.value}
-            </p>
-          </div>
-        ))}
+          {" — "}
+
+          {new Date(
+            `${data.dateTo}T00:00:00-05:00`
+          ).toLocaleDateString("es-PE", {
+            timeZone: "America/Lima",
+          })}
+
+        </p>
+
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+
+          <span
+            className={`h-2 w-2 rounded-full ${
+              pending
+                ? "animate-pulse bg-amber-500"
+                : "bg-emerald-500"
+            }`}
+          />
+
+          {pending ? (
+
+            <span>
+              Actualizando información...
+            </span>
+
+          ) : (
+
+            <span>
+
+              Última actualización:{" "}
+
+              {new Date(
+                data.updatedAt
+              ).toLocaleString("es-PE", {
+                timeZone: "America/Lima",
+              })}
+
+              {" · "}
+
+              Cada 5 minutos
+
+            </span>
+
+          )}
+
+        </div>
 
       </div>
 
-      {/* ACORDEÓN 1: DISTRIBUCIÓN ACTUAL */}
+      {/* ================================== */}
+      {/* TARJETAS DE INDICADORES            */}
+      {/* ================================== */}
 
-      <DashboardAccordion
-        title="Embudo comercial actual"
-        description="Distribución de prospectos en las etapas del embudo"
-        defaultOpen={true}
-      >
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
 
-        <section className="bg-white p-6">
+        {cards.map(card => {
 
-          <div className="mb-6 flex items-center justify-between gap-3">
+          const Icon = card.icon;
 
-            <div>
-              <h2 className="text-lg font-semibold">
-                Distribución actual por etapa
-              </h2>
+          return (
 
-              <p className="mt-1 text-xs text-slate-500">
-                Leads ingresados durante el periodo seleccionado
-              </p>
-            </div>
+            <div
+              key={card.label}
+              className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+            >
 
-            <StageFilter
-              stages={data.stages}
-              hidden={hidden}
-              onApply={saveHidden}
-              label="Filtrar etapas"
-              searchPlaceholder="Buscar etapa..."
-            />
+              <div
+                className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${card.color}`}
+              >
 
-          </div>
-
-          {hidden.length > 0 && (
-            <p className="mb-4 text-xs text-blue-600">
-              {hidden.length} etapas ocultas
-            </p>
-          )}
-
-          <div className="space-y-4">
-
-            {visible.map(stage => (
-              <div key={stage.id}>
-
-                <div className="mb-1 flex justify-between gap-3 text-sm">
-                  <span>{stage.name}</span>
-
-                  <div className="flex items-center gap-3">
-
-                    <span className="text-xs text-slate-500">
-                      {data.totalLeads
-                        ? (
-                            (stage.count / data.totalLeads) *
-                            100
-                          ).toFixed(1)
-                        : "0.0"}
-                      %
-                    </span>
-
-                    <strong>{stage.count}</strong>
-
-                  </div>
-                </div>
-
-                <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-
-                  <div
-                    className="h-full rounded-full bg-blue-600 transition-all"
-                    style={{
-                      width: `${
-                        data.totalLeads
-                          ? (stage.count / data.totalLeads) * 100
-                          : 0
-                      }%`,
-                    }}
-                  />
-
-                </div>
+                <Icon size={20} />
 
               </div>
-            ))}
 
-            {visible.length === 0 && (
-              <p className="py-8 text-center text-sm text-slate-500">
-                No hay etapas seleccionadas.
+              <p className="text-xs font-medium text-slate-500">
+
+                {card.label}
+
               </p>
+
+              <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight text-slate-900">
+
+                {card.value}
+
+              </p>
+
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+
+                {card.description}
+
+              </p>
+
+            </div>
+
+          );
+
+        })}
+
+      </div>
+
+      {/* ================================== */}
+      {/* MÓDULO 1: VISTA GENERAL           */}
+      {/* ================================== */}
+
+      <div hidden={activeView !== "general"}>
+
+        {/* GRÁFICOS GERENCIALES */}
+
+        <ManagementCharts data={data} />
+
+        {/* DISTRIBUCIÓN ACTUAL */}
+
+        <DashboardAccordion
+          title="Embudo comercial actual"
+          description="Distribución detallada de prospectos por etapa"
+          defaultOpen={false}
+        >
+
+          <section className="bg-white p-6">
+
+            <div className="mb-6 flex items-center justify-between gap-3">
+
+              <div>
+
+                <h2 className="text-lg font-semibold text-slate-900">
+
+                  Distribución actual por etapa
+
+                </h2>
+
+                <p className="mt-1 text-xs text-slate-500">
+
+                  Leads ingresados durante el periodo seleccionado
+
+                </p>
+
+              </div>
+
+              <StageFilter
+                stages={data.stages}
+                hidden={hidden}
+                onApply={saveHidden}
+                label="Filtrar etapas"
+                searchPlaceholder="Buscar etapa..."
+              />
+
+            </div>
+
+            {hidden.length > 0 && (
+
+              <p className="mb-4 text-xs text-blue-600">
+
+                {hidden.length} etapas ocultas
+
+              </p>
+
             )}
 
-          </div>
+            {/* BARRAS POR ETAPA */}
 
-        </section>
+            <div className="space-y-4">
 
-      </DashboardAccordion>
+              {visible.map(stage => (
 
-      {/* ACORDEÓN 2: CONVERSIÓN HISTÓRICA */}
+                <div key={stage.id}>
 
-      <DashboardAccordion
-        title="Conversión histórica"
-        description="Avance comercial, citas y enfriamiento de leads"
-      >
+                  <div className="mb-1 flex justify-between gap-3 text-sm">
 
-        <StageFlowPanel data={data.flow} />
+                    <span>
+                      {stage.name}
+                    </span>
 
-      </DashboardAccordion>
+                    <div className="flex items-center gap-3">
 
-      {/* ACORDEÓN 3: DISTRIBUCIÓN DE VENDEDORES */}
+                      <span className="text-xs tabular-nums text-slate-500">
 
-      <DashboardAccordion
-        title="Distribución y equidad por asesor"
-        description="Asignaciones diarias, promedios y comparación de vendedores"
-      >
+                        {data.totalLeads
+                          ? (
+                              (stage.count /
+                                data.totalLeads) *
+                              100
+                            ).toFixed(1)
+                          : "0.0"}
 
-        <AssignmentPanel data={data.assignments} />
+                        %
 
-      </DashboardAccordion>
-{data.response ? (
-  <>
-    <DashboardAccordion
-      title="Respuesta de prospectos"
-      description="Leads contactados, respuestas y tasa de respuesta"
-    >
-      <ResponsePanel data={data.response} />
-    </DashboardAccordion>
+                      </span>
 
-    <DashboardAccordion
-      title="Tiempos de respuesta"
-      description="Análisis por vendedor y etapa comercial"
-    >
-      <ResponseTimePanel data={data.response} />
-    </DashboardAccordion>
-  </>
-) : (
-  <DashboardAccordion
-    title="Respuesta comercial"
-    description="Información temporalmente no disponible"
-  >
-    <p className="p-6 text-sm text-slate-500">
-      No fue posible recuperar los eventos de mensajes.
-      Prueba un periodo más corto.
-    </p>
-  </DashboardAccordion>
-)}
+                      <strong className="tabular-nums">
+
+                        {stage.count}
+
+                      </strong>
+
+                    </div>
+
+                  </div>
+
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+
+                    <div
+
+                      className={`h-full rounded-full transition-all ${
+                        stage.id === 115033876
+                          ? "bg-emerald-600"
+                          : stage.id === 115033884
+                            ? "bg-amber-500"
+                            : stage.id === 112407639 ||
+                                stage.id === 143
+                              ? "bg-red-500"
+                              : "bg-blue-600"
+                      }`}
+
+                      style={{
+                        width: `${
+                          data.totalLeads
+                            ? (stage.count /
+                                data.totalLeads) *
+                              100
+                            : 0
+                        }%`,
+                      }}
+
+                    />
+
+                  </div>
+
+                </div>
+
+              ))}
+
+              {visible.length === 0 && (
+
+                <p className="py-8 text-center text-sm text-slate-500">
+
+                  No hay etapas seleccionadas.
+
+                </p>
+
+              )}
+
+            </div>
+
+            {/* LEYENDA */}
+
+            <div className="mt-6 flex flex-wrap gap-4 border-t border-slate-100 pt-4 text-xs text-slate-500">
+
+              <span className="flex items-center gap-2">
+
+                <span className="h-3 w-3 rounded bg-blue-600" />
+
+                Etapas comerciales
+
+              </span>
+
+              <span className="flex items-center gap-2">
+
+                <span className="h-3 w-3 rounded bg-emerald-600" />
+
+                Matriculados
+
+              </span>
+
+              <span className="flex items-center gap-2">
+
+                <span className="h-3 w-3 rounded bg-amber-500" />
+
+                Enfriados
+
+              </span>
+
+              <span className="flex items-center gap-2">
+
+                <span className="h-3 w-3 rounded bg-red-500" />
+
+                Perdidos
+
+              </span>
+
+            </div>
+
+          </section>
+
+        </DashboardAccordion>
+
+      </div>
+
+      {/* ================================== */}
+      {/* MÓDULO 2: EMBUDO COMERCIAL         */}
+      {/* ================================== */}
+
+      <div hidden={activeView !== "embudo"}>
+
+        <DashboardAccordion
+          title="Conversión histórica"
+          description="Avance comercial, citas, transiciones y enfriamiento de leads"
+          defaultOpen={true}
+        >
+
+          <StageFlowPanel
+            data={data.flow}
+          />
+
+        </DashboardAccordion>
+
+      </div>
+
+      {/* ================================== */}
+      {/* MÓDULO 3: GESTIÓN DE ASESORES      */}
+      {/* ================================== */}
+
+      <div hidden={activeView !== "asesores"}>
+
+        <DashboardAccordion
+          title="Distribución y equidad por asesor"
+          description="Asignaciones diarias, promedios y comparación de vendedores"
+          defaultOpen={true}
+        >
+
+          <AssignmentPanel
+            data={data.assignments}
+          />
+
+        </DashboardAccordion>
+
+      </div>
+
+      {/* ================================== */}
+      {/* MÓDULO 4: ATENCIÓN COMERCIAL       */}
+      {/* ================================== */}
+
+      <div hidden={activeView !== "atencion"}>
+
+        {data.response ? (
+
+          <>
+
+            {/* RESPUESTA DE PROSPECTOS */}
+
+            <DashboardAccordion
+              title="Respuesta de prospectos"
+              description="Leads contactados, respuestas y tasa de respuesta"
+              defaultOpen={true}
+            >
+
+              <ResponsePanel
+                data={data.response}
+              />
+
+            </DashboardAccordion>
+
+            {/* TIEMPOS DE RESPUESTA */}
+
+            <DashboardAccordion
+              title="Tiempos de respuesta"
+              description="Análisis por vendedor y etapa comercial"
+              defaultOpen={true}
+            >
+
+              <ResponseTimePanel
+                data={data.response}
+              />
+
+            </DashboardAccordion>
+
+          </>
+
+        ) : (
+
+          <DashboardAccordion
+            title="Respuesta comercial"
+            description="Información temporalmente no disponible"
+            defaultOpen={true}
+          >
+
+            <div className="p-6">
+
+              <p className="text-sm text-slate-500">
+
+                No fue posible recuperar los eventos
+                de mensajes.
+
+              </p>
+
+              <button
+                type="button"
+                disabled={pending}
+                onClick={handleRefresh}
+                className="mt-4 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium hover:bg-slate-100 disabled:opacity-50"
+              >
+
+                {pending
+                  ? "Consultando..."
+                  : "Reintentar consulta"}
+
+              </button>
+
+            </div>
+
+          </DashboardAccordion>
+
+        )}
+
+      </div>
+
+      {/* ================================== */}
+      {/* PIE DE PÁGINA                     */}
+      {/* ================================== */}
+
+      <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-5 text-xs text-slate-400">
+
+        <span>
+
+          Instituto Politécnico · Dashboard Comercial
+
+        </span>
+
+        <span>
+
+          Fuente de información: Kommo CRM
+
+        </span>
+
+      </footer>
 
     </>
+
   );
 }

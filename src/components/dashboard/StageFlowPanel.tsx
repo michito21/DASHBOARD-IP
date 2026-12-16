@@ -3,6 +3,7 @@
 import { useState } from "react";
 import StageFilter from "./StageFilter";
 import type { getStageFlow } from "@/lib/metrics/stage-flow";
+import StageMovementMatrix from "./StageMovementMatrix";
 
 type FlowData = ReturnType<typeof getStageFlow>["summary"];
 
@@ -85,40 +86,8 @@ export default function StageFlowPanel({
         ))}
       </div>
 
-      <h3 className="mb-3 mt-8 font-semibold">
-        Movimientos registrados entre etapas
-      </h3>
-
-      <div className="max-h-96 overflow-auto">
-        <table className="w-full whitespace-nowrap text-sm">
-          <thead className="sticky top-0 bg-slate-100">
-            <tr>
-              <th className="p-3 text-left">Etapa anterior</th>
-              <th className="p-3 text-left">Etapa siguiente</th>
-              <th className="p-3 text-center">Leads</th>
-              <th className="p-3 text-center">Conversión</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {data.movements.map(movement => (
-              <tr
-                key={`${movement.fromId}-${movement.toId}`}
-                className="border-b border-slate-100"
-              >
-                <td className="p-3">{movement.from}</td>
-                <td className="p-3">{movement.to}</td>
-                <td className="p-3 text-center font-medium">
-                  {movement.count}
-                </td>
-                <td className="p-3 text-center">
-                  {movement.percentage}%
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      
+      <StageMovementMatrix data={data} />
 
       <h3 className="mb-4 mt-8 font-semibold">
         ¿Desde qué etapa se enfrían los leads?
