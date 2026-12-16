@@ -3,6 +3,7 @@ import { kommoGetAll } from "@/lib/kommo/client";
 import { KOMMO_CONFIG } from "@/lib/kommo/config";
 import { getAssignmentSummary } from "./assignments";
 import { getStageFlow } from "./stage-flow";
+import { getResponseMetrics } from "./response";
 
 interface Lead {
   id: number;
@@ -62,8 +63,8 @@ export async function getOverview(
     isValidDate(candidateTo) &&
     candidateFrom <= candidateTo &&
     candidateTo <= today &&
-    Date.parse(candidateTo) - Date.parse(candidateFrom)
-      <= 30 * 86400000;
+   Date.parse(candidateTo) - Date.parse(candidateFrom)
+  <= 6 * 86400000;
 
   const dateFrom = validRange ? candidateFrom : defaultFrom;
   const dateTo = validRange ? candidateTo : today;
@@ -83,10 +84,15 @@ export async function getOverview(
   };
 
   const allLeads = await kommoGetAll<Lead>(
-    "/leads",
-    "leads",
-    filters
-  );
+  "/leads",
+  "leads",
+  {
+    ...filters,
+    "filter[pipeline_id][]": String(
+      KOMMO_CONFIG.pipelineId
+    ),
+  }
+);
 
   const leads = allLeads.filter(
     lead =>
@@ -97,15 +103,28 @@ export async function getOverview(
 
   const leadIds = new Set(leads.map(lead => lead.id));
 
-  const events = await kommoGetAll<KommoEvent>(
-    "/events",
-    "events",
-    {
-      ...filters,
-      "filter[type]": "lead_status_changed",
-      "filter[entity]": "lead",
-    }
-  );
+  const stageFilters: Record<string, string> = {};
+
+Object.values(KOMMO_CONFIG.stages).forEach((stageId, index) => {
+  stageFilters[
+    `filter[value_after][leads_statuses][${index}][pipeline_id]`
+  ] = String(KOMMO_CONFIG.pipelineId);
+
+  stageFilters[
+    `filter[value_after][leads_statuses][${index}][status_id]`
+  ] = String(stageId);
+});
+
+const events = await kommoGetAll<KommoEvent>(
+  "/events",
+  "events",
+  {
+    ...filters,
+    "filter[type]": "lead_status_changed",
+    "filter[entity]": "lead",
+    ...stageFilters,
+  }
+);
 
   const enrolledIds = new Set<number>();
 
@@ -172,6 +191,25 @@ const conversion = leads.length
   dateTo
 );
 
+let response: Awaited<
+  ReturnType<typeof getResponseMetrics>
+> | null = null;
+
+try {
+  response = await getResponseMetrics(
+    leads,
+    events,
+    stages,
+    from,
+    to
+  );
+} catch (error) {
+  console.error(
+    "Error al obtener métricas de respuesta:",
+    error instanceof Error ? error.message : "Error desconocido"
+  );
+}
+
   return {
     totalLeads: leads.length,
     enrollments: enrolledIds.size,
@@ -184,5 +222,6 @@ const conversion = leads.length
     assignments,
     updatedAt: new Date().toISOString(),
     flow: flow.summary,
+    response,
   };
 }

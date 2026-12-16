@@ -17,6 +17,11 @@ import DashboardAccordion from "./DashboardAccordion";
 
 import type { getOverview } from "@/lib/metrics/overview";
 
+
+import ResponsePanel, {
+  ResponseTimePanel,
+} from "./ResponsePanel";
+
 type Overview = Awaited<ReturnType<typeof getOverview>>;
 
 const STORAGE_KEY = "ip-dashboard-hidden-stages";
@@ -304,6 +309,33 @@ export default function OverviewPanel({
         <AssignmentPanel data={data.assignments} />
 
       </DashboardAccordion>
+{data.response ? (
+  <>
+    <DashboardAccordion
+      title="Respuesta de prospectos"
+      description="Leads contactados, respuestas y tasa de respuesta"
+    >
+      <ResponsePanel data={data.response} />
+    </DashboardAccordion>
+
+    <DashboardAccordion
+      title="Tiempos de respuesta"
+      description="Análisis por vendedor y etapa comercial"
+    >
+      <ResponseTimePanel data={data.response} />
+    </DashboardAccordion>
+  </>
+) : (
+  <DashboardAccordion
+    title="Respuesta comercial"
+    description="Información temporalmente no disponible"
+  >
+    <p className="p-6 text-sm text-slate-500">
+      No fue posible recuperar los eventos de mensajes.
+      Prueba un periodo más corto.
+    </p>
+  </DashboardAccordion>
+)}
 
     </>
   );

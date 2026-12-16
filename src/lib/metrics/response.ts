@@ -63,16 +63,87 @@ export async function getResponseMetrics(
     stages.map(stage => [stage.id, stage.name])
   );
 
-  const events = await kommoGetAll<MessageEvent>(
-    "/events",
-    "events",
-    {
-      "filter[type]": "incoming_chat_message,outgoing_chat_message",
-      "filter[entity]": "lead",
-      "filter[created_at][from]": String(from),
-      "filter[created_at][to]": String(to),
-    }
-  );
+  if (!stageMap.has(110739595)) {
+  stageMap.set(110739595, "Etapa inicial histórica");
+}
+
+  const historicalStageId = 110739595;
+
+const destinations = new Map<string, number>();
+
+for (const event of stageEvents) {
+  const before = event.value_before?.[0]?.lead_status;
+  const after = event.value_after?.[0]?.lead_status;
+
+  if (before?.id === historicalStageId && after) {
+    const destination =
+      stageMap.get(after.id) ?? `Etapa ${after.id}`;
+
+    destinations.set(
+      destination,
+      (destinations.get(destination) ?? 0) + 1
+    );
+  }
+}
+
+console.log("Movimientos desde etapa histórica:");
+
+console.table(
+  [...destinations.entries()].map(([etapa, total]) => ({
+    etapa,
+    total,
+  }))
+);
+
+const messageFilters = {
+  "filter[created_at][from]": String(from),
+  "filter[created_at][to]": String(to),
+};
+
+const incomingEvents = await kommoGetAll<MessageEvent>(
+  "/events",
+  "events",
+  {
+    ...messageFilters,
+    "filter[type]": "incoming_chat_message",
+  }
+);
+
+const outgoingEvents = await kommoGetAll<MessageEvent>(
+  "/events",
+  "events",
+  {
+    ...messageFilters,
+    "filter[type]": "outgoing_chat_message",
+  }
+);
+
+const events = [
+  ...incomingEvents,
+  ...outgoingEvents,
+];
+
+  console.table({
+  leadsAnalizados: leads.length,
+
+  eventosRecuperados: events.length,
+
+  mensajesEntrantes: events.filter(
+    event => event.type === "incoming_chat_message"
+  ).length,
+
+  mensajesSalientes: events.filter(
+    event => event.type === "outgoing_chat_message"
+  ).length,
+
+  eventosDeLeadsAnalizados: events.filter(
+    event => leadMap.has(event.entity_id)
+  ).length,
+
+  eventosConConversacion: events.filter(
+    event => event.value_after?.[0]?.message?.talk_id
+  ).length,
+});
 
   const histories = new Map<number, StageEvent[]>();
 
@@ -108,13 +179,15 @@ export async function getResponseMetrics(
       next?.value_before?.[0]?.lead_status;
 
     if (status?.pipeline_id === KOMMO_CONFIG.pipelineId) {
-      return stageMap.get(status.id) ?? "Otra etapa";
+      return stageMap.get(status.id)
+  ?? `Etapa no identificada (${status.id})`;
     }
 
     const lead = leadMap.get(leadId);
 
     if (!history.length && lead && lead.updated_at <= to) {
-      return stageMap.get(lead.status_id) ?? "Otra etapa";
+      return stageMap.get(lead.status_id)
+  ?? `Etapa no identificada (${lead.status_id})`;   
     }
 
     return "No determinada";
@@ -142,6 +215,18 @@ export async function getResponseMetrics(
 
     conversations.get(key)!.push(event);
   }
+
+
+  console.log(
+  "[Kommo] Conversaciones válidas:",
+  conversations.size
+);
+
+if (leads.length > 0 && conversations.size === 0) {
+  throw new Error(
+    "No se recuperaron conversaciones válidas para los leads analizados."
+  );
+}
 
   const contacted = new Set<number>();
   const responded = new Set<number>();

@@ -34,10 +34,12 @@ export default function DateRangeFilter({
       return;
     }
 
-    if (days > 31) {
-      setError("Selecciona un periodo máximo de 31 días.");
-      return;
-    }
+    if (days > 7) {
+  setError(
+    "Por rendimiento, selecciona un periodo máximo de 7 días."
+  );
+  return;
+}
 
     setError("");
 
