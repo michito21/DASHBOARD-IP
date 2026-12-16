@@ -1,0 +1,36 @@
+export const KOMMO_CONFIG = {
+  pipelineId: 14338343,
+  timezone: "America/Lima",
+
+  stages: {
+    incoming: 110739591,
+    classification: 115033532,
+    fieldDatabase: 115045164,
+    nurturing: 115033588,
+    viveIp: 115045172,
+    appointment: 115033596,
+    admission: 115033860,
+    paymentValidation: 115033868,
+    enrolled: 115033876,
+    orientation: 115045180,
+    cold: 115033884,
+    lost: 112407639,
+    other: 115045188,
+    won: 142,
+    closedLost: 143,
+  },
+
+  fields: {
+    campus: 533342,
+    career: 533472,
+    careerArea: 533448,
+    modality: 533460,
+    audience: 533464,
+    interestLevel: 533480,
+    leadSource: 531904,
+    paymentDate: 540369,
+    utmCampaign: 239116,
+    utmSource: 239118,
+    metaCampaign: 546035,
+  },
+} as const;

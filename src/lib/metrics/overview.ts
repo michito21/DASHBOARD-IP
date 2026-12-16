@@ -1,0 +1,164 @@
+import "server-only";
+import { kommoGetAll } from "@/lib/kommo/client";
+import { KOMMO_CONFIG } from "@/lib/kommo/config";
+import { getAssignmentSummary } from "./assignments";
+
+interface Lead {
+  id: number;
+  pipeline_id: number;
+  status_id: number;
+  created_at: number;
+}
+
+interface KommoEvent {
+  id: string;
+  entity_id: number;
+  created_at: number;
+  value_after?: {
+    lead_status?: {
+      id: number;
+      pipeline_id: number;
+    };
+  }[];
+}
+
+export async function getOverview(
+  requestedFrom?: string,
+  requestedTo?: string
+) {
+  const today = new Date(Date.now() - 5 * 3600000)
+    .toISOString()
+    .slice(0, 10);
+
+  const defaultStart = new Date(`${today}T00:00:00Z`);
+  defaultStart.setUTCDate(defaultStart.getUTCDate() - 6);
+
+  const defaultFrom = defaultStart.toISOString().slice(0, 10);
+
+  const candidateFrom = requestedFrom ?? "";
+  const candidateTo = requestedTo ?? "";
+
+  function isValidDate(value: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+    const timestamp = Date.parse(`${value}T00:00:00Z`);
+
+    return Number.isFinite(timestamp) &&
+      new Date(timestamp).toISOString().slice(0, 10) === value;
+  }
+
+  const validRange =
+    isValidDate(candidateFrom) &&
+    isValidDate(candidateTo) &&
+    candidateFrom <= candidateTo &&
+    candidateTo <= today &&
+    Date.parse(candidateTo) - Date.parse(candidateFrom)
+      <= 30 * 86400000;
+
+  const dateFrom = validRange ? candidateFrom : defaultFrom;
+  const dateTo = validRange ? candidateTo : today;
+
+  const from = Math.floor(
+    Date.parse(`${dateFrom}T00:00:00-05:00`) / 1000
+  );
+
+  const to = Math.min(
+    Math.floor(Date.parse(`${dateTo}T23:59:59-05:00`) / 1000),
+    Math.floor(Date.now() / 1000)
+  );
+
+  const filters = {
+    "filter[created_at][from]": String(from),
+    "filter[created_at][to]": String(to),
+  };
+
+  const allLeads = await kommoGetAll<Lead>(
+    "/leads",
+    "leads",
+    filters
+  );
+
+  const leads = allLeads.filter(
+    lead =>
+      lead.pipeline_id === KOMMO_CONFIG.pipelineId &&
+      lead.created_at >= from &&
+      lead.created_at <= to
+  );
+
+  const leadIds = new Set(leads.map(lead => lead.id));
+
+  const events = await kommoGetAll<KommoEvent>(
+    "/events",
+    "events",
+    {
+      ...filters,
+      "filter[type]": "lead_status_changed",
+      "filter[entity]": "lead",
+    }
+  );
+
+  const enrolledIds = new Set<number>();
+
+  for (const event of events) {
+    const status = event.value_after?.[0]?.lead_status;
+
+    if (
+      event.created_at >= from &&
+      event.created_at <= to &&
+      status?.pipeline_id === KOMMO_CONFIG.pipelineId &&
+      status.id === KOMMO_CONFIG.stages.enrolled
+    ) {
+      enrolledIds.add(event.entity_id);
+    }
+  }
+
+  const converted = [...enrolledIds].filter(
+    id => leadIds.has(id)
+  ).length;
+
+  const conversion = leads.length
+    ? (converted / leads.length) * 100
+    : 0;
+
+  const stages = [
+    { name: "Entrantes", id: KOMMO_CONFIG.stages.incoming },
+    { name: "Clasificación", id: KOMMO_CONFIG.stages.classification },
+    { name: "BD campo", id: KOMMO_CONFIG.stages.fieldDatabase },
+    { name: "Nutrición", id: KOMMO_CONFIG.stages.nurturing },
+    { name: "VIVE IP", id: KOMMO_CONFIG.stages.viveIp },
+    { name: "Cita personalizada", id: KOMMO_CONFIG.stages.appointment },
+    { name: "Admisión", id: KOMMO_CONFIG.stages.admission },
+    { name: "Validación de pago", id: KOMMO_CONFIG.stages.paymentValidation },
+    { name: "Matriculado", id: KOMMO_CONFIG.stages.enrolled },
+    { name: "Orientación", id: KOMMO_CONFIG.stages.orientation },
+    { name: "Enfriados", id: KOMMO_CONFIG.stages.cold },
+    { name: "Perdidos", id: KOMMO_CONFIG.stages.lost },
+    { name: "Otras atenciones", id: KOMMO_CONFIG.stages.other },
+    { name: "Logrado con éxito", id: KOMMO_CONFIG.stages.won },
+    { name: "Venta perdida", id: KOMMO_CONFIG.stages.closedLost },
+  ].map(stage => ({
+    ...stage,
+    count: leads.filter(lead => lead.status_id === stage.id).length,
+  }));
+
+  const assignments = await getAssignmentSummary(
+  leads,
+  from,
+  to,
+  dateFrom,
+  dateTo
+);
+
+  return {
+    totalLeads: leads.length,
+    enrollments: enrolledIds.size,
+    converted,
+    conversion: Number(conversion.toFixed(2)),
+    stages,
+    dateFrom,
+    dateTo,
+    today,
+    assignments,
+    updatedAt: new Date().toISOString(),
+  };
+}
