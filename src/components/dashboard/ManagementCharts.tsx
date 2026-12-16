@@ -126,7 +126,7 @@ export default function ManagementCharts({
 
   return (
 
-    <div className="mt-6 grid gap-5 xl:grid-cols-5">
+    <div className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-5">
 
       {/* ===================================== */}
       {/* GRÁFICO DE EVOLUCIÓN COMERCIAL         */}

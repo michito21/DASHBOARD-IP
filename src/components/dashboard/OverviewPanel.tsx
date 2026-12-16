@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 import {
   RefreshCw,
@@ -340,19 +341,29 @@ export default function OverviewPanel({
 
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
 
-        <div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Image
+            src="/brand/logo-ip-blue.png"
+            alt=""
+            width={940}
+            height={210}
+            className="h-auto w-36 shrink-0 sm:w-44"
+            unoptimized
+          />
 
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
 
-            Dashboard Comercial IP
+              Dashboard Comercial IP
 
-          </h1>
+            </h1>
 
-          <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-slate-500">
 
-            Instituto Politécnico · EMBUDO IP
+              Instituto Politécnico · EMBUDO IP
 
-          </p>
+            </p>
+          </div>
 
         </div>
 
@@ -398,128 +409,126 @@ export default function OverviewPanel({
         today={data.today}
       />
 
-      {/* ================================== */}
-      {/* PERIODO Y ÚLTIMA ACTUALIZACIÓN     */}
-      {/* ================================== */}
+      {/* MÓDULO 1: VISTA GENERAL */}
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div hidden={activeView !== "general"}>
 
-        <p className="text-xs text-slate-500">
+        {/* ================================== */}
+        {/* PERIODO Y ÚLTIMA ACTUALIZACIÓN     */}
+        {/* ================================== */}
 
-          Periodo:{" "}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
 
-          {new Date(
-            `${data.dateFrom}T00:00:00-05:00`
-          ).toLocaleDateString("es-PE", {
-            timeZone: "America/Lima",
-          })}
+          <p className="text-xs text-slate-500">
 
-          {" — "}
+            Periodo:{" "}
 
-          {new Date(
-            `${data.dateTo}T00:00:00-05:00`
-          ).toLocaleDateString("es-PE", {
-            timeZone: "America/Lima",
-          })}
+            {new Date(
+              `${data.dateFrom}T00:00:00-05:00`
+            ).toLocaleDateString("es-PE", {
+              timeZone: "America/Lima",
+            })}
 
-        </p>
+            {" — "}
 
-        <div className="flex items-center gap-2 text-xs text-slate-500">
+            {new Date(
+              `${data.dateTo}T00:00:00-05:00`
+            ).toLocaleDateString("es-PE", {
+              timeZone: "America/Lima",
+            })}
 
-          <span
-            className={`h-2 w-2 rounded-full ${
-              pending
-                ? "animate-pulse bg-amber-500"
-                : "bg-emerald-500"
-            }`}
-          />
+          </p>
 
-          {pending ? (
+          <div className="flex items-center gap-2 text-xs text-slate-500">
 
-            <span>
-              Actualizando información...
-            </span>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                pending
+                  ? "animate-pulse bg-amber-500"
+                  : "bg-emerald-500"
+              }`}
+            />
 
-          ) : (
+            {pending ? (
 
-            <span>
+              <span>
+                Actualizando información...
+              </span>
 
-              Última actualización:{" "}
+            ) : (
 
-              {new Date(
-                data.updatedAt
-              ).toLocaleString("es-PE", {
-                timeZone: "America/Lima",
-              })}
+              <span>
 
-              {" · "}
+                Última actualización:{" "}
 
-              Cada 5 minutos
+                {new Date(
+                  data.updatedAt
+                ).toLocaleString("es-PE", {
+                  timeZone: "America/Lima",
+                })}
 
-            </span>
+                {" · "}
 
-          )}
+                Cada 5 minutos
+
+              </span>
+
+            )}
+
+          </div>
 
         </div>
 
-      </div>
+        {/* ================================== */}
+        {/* TARJETAS DE INDICADORES            */}
+        {/* ================================== */}
 
-      {/* ================================== */}
-      {/* TARJETAS DE INDICADORES            */}
-      {/* ================================== */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          {cards.map(card => {
 
-        {cards.map(card => {
+            const Icon = card.icon;
 
-          const Icon = card.icon;
-
-          return (
-
-            <div
-              key={card.label}
-              className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
+            return (
 
               <div
-                className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${card.color}`}
+                key={card.label}
+                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
               >
 
-                <Icon size={20} />
+                <div
+                  className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${card.color}`}
+                >
+
+                  <Icon size={20} />
+
+                </div>
+
+                <p className="text-xs font-medium text-slate-500">
+
+                  {card.label}
+
+                </p>
+
+                <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight text-slate-900">
+
+                  {card.value}
+
+                </p>
+
+                <p className="mt-2 text-xs leading-relaxed text-slate-500">
+
+                  {card.description}
+
+                </p>
 
               </div>
 
-              <p className="text-xs font-medium text-slate-500">
+            );
 
-                {card.label}
+          })}
 
-              </p>
-
-              <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight text-slate-900">
-
-                {card.value}
-
-              </p>
-
-              <p className="mt-2 text-xs leading-relaxed text-slate-500">
-
-                {card.description}
-
-              </p>
-
-            </div>
-
-          );
-
-        })}
-
-      </div>
-
-      {/* ================================== */}
-      {/* MÓDULO 1: VISTA GENERAL           */}
-      {/* ================================== */}
-
-      <div hidden={activeView !== "general"}>
+        </div>
 
         {/* GRÁFICOS GERENCIALES */}
 
@@ -758,6 +767,8 @@ export default function OverviewPanel({
 
           <>
 
+            <ResponseTimePanel data={response.data} />
+
             {/* RESPUESTA DE PROSPECTOS */}
 
             <DashboardAccordion
@@ -772,29 +783,14 @@ export default function OverviewPanel({
 
             </DashboardAccordion>
 
-            {/* TIEMPOS DE RESPUESTA */}
-
-            <DashboardAccordion
-              title="Tiempos de respuesta"
-              description="Análisis por vendedor y etapa comercial"
-              defaultOpen={true}
-            >
-
-              <ResponseTimePanel
-                data={response.data}
-              />
-
-            </DashboardAccordion>
-
           </>
 
         ) : (
 
-          <DashboardAccordion
-            title="Respuesta comercial"
-            description="Consulta independiente de mensajes"
-            defaultOpen={true}
-          >
+          <section className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm">
+            <h2 className="px-6 pt-6 text-xl font-semibold">
+              Tiempos de respuesta
+            </h2>
 
             <DashboardModuleStatus
               loading={response.loading}
@@ -802,7 +798,7 @@ export default function OverviewPanel({
               onRetry={response.retry}
             />
 
-          </DashboardAccordion>
+          </section>
 
         )}
 

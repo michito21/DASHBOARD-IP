@@ -160,9 +160,9 @@ export function ResponseTimePanel({
   );
 
   return (
-    <section className="bg-white p-6">
+    <section className="mt-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
 
         <h2 className="text-xl font-semibold">
           Tiempos de respuesta

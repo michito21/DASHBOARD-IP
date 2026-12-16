@@ -126,8 +126,8 @@ export default function StageMovementMatrix({
 
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold text-slate-900">
-            Movimientos entre etapas
+          <h3 id="movement-title" className="text-lg font-semibold text-slate-900">
+            ¿Desde qué etapa deseas analizar los movimientos?
           </h3>
 
           <p className="mt-1 text-xs text-slate-500">
@@ -153,15 +153,8 @@ export default function StageMovementMatrix({
           {/* SELECTOR DE ORIGEN */}
 
           <div className="mb-6">
-            <label
-              htmlFor="movement-origin"
-              className="mb-2 block text-sm font-medium"
-            >
-              ¿Desde qué etapa deseas analizar los movimientos?
-            </label>
-
             <select
-              id="movement-origin"
+              aria-labelledby="movement-title"
               value={origin?.id ?? ""}
               onChange={event =>
                 setSelected(Number(event.target.value))
@@ -174,37 +167,6 @@ export default function StageMovementMatrix({
                 </option>
               ))}
             </select>
-          </div>
-
-          {/* RESUMEN */}
-
-          <div className="mb-6 grid gap-4 sm:grid-cols-2">
-
-            <div className="rounded-xl bg-slate-50 p-5">
-              <p className="text-xs text-slate-500">
-                Etapa de origen
-              </p>
-
-              <p className="mt-2 text-xl font-bold text-slate-900">
-                {origin?.name}
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-blue-50 p-5">
-              <p className="text-xs text-slate-500">
-                Destino visible más frecuente
-              </p>
-
-              <p className="mt-2 text-xl font-bold text-blue-900">
-                {topDestination?.name ?? "Sin movimientos"}
-              </p>
-
-              {topDestination && (
-                <p className="mt-1 text-sm text-blue-700">
-                  {topDestination.count} leads
-                </p>
-              )}
-            </div>
           </div>
 
           {/* DISTRIBUCIÓN POR DESTINO */}
