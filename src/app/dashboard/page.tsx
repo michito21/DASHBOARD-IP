@@ -1,3 +1,4 @@
+import { isDashboardEnabled } from "@/lib/dashboard-access";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
@@ -31,7 +32,7 @@ export default function DashboardPage({
 }: {
   searchParams: SearchParams;
 }) {
-  if (process.env.NODE_ENV !== "development") {
+  if (!isDashboardEnabled()) {
     notFound();
   }
 

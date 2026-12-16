@@ -1,10 +1,10 @@
+import { isDashboardEnabled } from "@/lib/dashboard-access";
 import { getDashboardModule } from "@/lib/metrics/overview";
 
 const headers = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: Request) {
-  // Mantener este control hasta implementar autenticación.
-  if (process.env.NODE_ENV !== "development") {
+  if (!isDashboardEnabled()) {
     return new Response(null, { status: 404, headers });
   }
 

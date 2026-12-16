@@ -1,16 +1,12 @@
 import "server-only";
 import { kommoGetAll } from "@/lib/kommo/client";
+import { getKommoUsers } from "@/lib/kommo/users";
 import { KOMMO_CONFIG } from "@/lib/kommo/config";
 
 interface Lead {
   id: number;
   status_id: number;
   updated_at: number;
-}
-
-interface User {
-  id: number;
-  name: string;
 }
 
 interface MessageEvent {
@@ -49,7 +45,7 @@ export async function getResponseMetrics(
   from: number,
   to: number
 ) {
-  const users = await kommoGetAll<User>("/users", "users");
+  const users = await getKommoUsers();
 
   const userMap = new Map(
     users.map(user => [user.id, user.name])

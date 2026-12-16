@@ -1,14 +1,10 @@
 import "server-only";
 import { kommoGetAll } from "@/lib/kommo/client";
+import { getKommoUsers } from "@/lib/kommo/users";
 
 interface Lead {
   id: number;
   created_at: number;
-}
-
-interface User {
-  id: number;
-  name: string;
 }
 
 interface AssignmentEvent {
@@ -32,7 +28,7 @@ export async function getAssignmentSummary(
   dateFrom: string,
   dateTo: string
 ) {
-  const users = await kommoGetAll<User>("/users", "users");
+  const users = await getKommoUsers();
 
   const usersMap = new Map(
     users.map(user => [user.id, user.name])

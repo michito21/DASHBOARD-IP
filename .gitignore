@@ -47,3 +47,6 @@ next-env.d.ts
 .vercel/
 *.pem
 *.key
+
+# Parches descargados para aplicar localmente
+/parche-ip-*.patch

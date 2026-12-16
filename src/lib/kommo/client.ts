@@ -1,4 +1,11 @@
 import "server-only";
+import { createRequestGate, isRetryableStatus, retryDelayMs } from "./request-policy";
+
+// Shared by modules within one Node.js process, not across serverless instances.
+const shared = globalThis as typeof globalThis & {
+  ipKommoRequestGate?: ReturnType<typeof createRequestGate>;
+};
+const gate = shared.ipKommoRequestGate ??= createRequestGate();
 
 type KommoPage<T> = {
   _embedded?: Record<string, T[]>;
@@ -29,25 +36,40 @@ export async function kommoRequest<T>(
     url.searchParams.set(key, value);
   });
 
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-    },
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
+  const maxAttempts = 3;
 
-  if (response.status === 204) {
-    return null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    await gate.acquire();
+
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (response.status === 204) return null;
+    if (response.ok) return response.json() as Promise<T>;
+
+    const delay = retryDelayMs(response.headers.get("Retry-After"), attempt);
+    if (response.status === 429) gate.pause(delay);
+    await response.body?.cancel().catch(() => {});
+
+    // Do not retry authentication errors or wait indefinitely.
+    if (!isRetryableStatus(response.status) || attempt === maxAttempts - 1 || delay > 30_000) {
+      throw new Error(`Kommo API: HTTP ${response.status}`);
+    }
+
+    console.warn(`[Kommo] HTTP ${response.status}; reintento ${attempt + 1}/2`);
+    if (response.status !== 429) {
+      await new Promise<void>(resolve => setTimeout(resolve, delay));
+    }
   }
 
-  if (!response.ok) {
-    throw new Error(`Kommo API: HTTP ${response.status}`);
-  }
-
-  return response.json() as Promise<T>;
+  throw new Error("Kommo API: reintentos agotados.");
 }
 
 export async function kommoGetAll<T>(
@@ -78,7 +100,6 @@ export async function kommoGetAll<T>(
       return results;
     }
 
-    await new Promise(resolve => setTimeout(resolve, 350));
   }
 
   throw new Error(
