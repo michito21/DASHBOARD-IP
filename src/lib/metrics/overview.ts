@@ -2,12 +2,15 @@ import "server-only";
 import { kommoGetAll } from "@/lib/kommo/client";
 import { KOMMO_CONFIG } from "@/lib/kommo/config";
 import { getAssignmentSummary } from "./assignments";
+import { getStageFlow } from "./stage-flow";
 
 interface Lead {
   id: number;
   pipeline_id: number;
   status_id: number;
   created_at: number;
+  updated_at: number;
+
 }
 
 interface KommoEvent {
@@ -15,6 +18,13 @@ interface KommoEvent {
   entity_id: number;
   created_at: number;
   value_after?: {
+    lead_status?: {
+      id: number;
+      pipeline_id: number;
+    };
+  }[];
+
+  value_before?: {
     lead_status?: {
       id: number;
       pipeline_id: number;
@@ -112,13 +122,6 @@ export async function getOverview(
     }
   }
 
-  const converted = [...enrolledIds].filter(
-    id => leadIds.has(id)
-  ).length;
-
-  const conversion = leads.length
-    ? (converted / leads.length) * 100
-    : 0;
 
   const stages = [
     { name: "Entrantes", id: KOMMO_CONFIG.stages.incoming },
@@ -141,6 +144,26 @@ export async function getOverview(
     count: leads.filter(lead => lead.status_id === stage.id).length,
   }));
 
+  const flow = getStageFlow(
+  leads,
+  events,
+  stages,
+  from,
+  to
+);
+
+for (const id of flow.enrolledIds) {
+  enrolledIds.add(id);
+}
+
+const converted = [...enrolledIds].filter(
+  id => leadIds.has(id)
+).length;
+
+const conversion = leads.length
+  ? (converted / leads.length) * 100
+  : 0;
+
   const assignments = await getAssignmentSummary(
   leads,
   from,
@@ -160,5 +183,6 @@ export async function getOverview(
     today,
     assignments,
     updatedAt: new Date().toISOString(),
+    flow: flow.summary,
   };
 }
