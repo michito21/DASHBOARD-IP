@@ -56,7 +56,12 @@ export default function ManagementCharts({
 
   // DISTRIBUCIÓN DE ETAPAS
 
-  const stages = data.stages
+  const knownStages: {
+    id: number;
+    name: string;
+    count: number;
+    color: string;
+  }[] = data.stages
     .filter(stage => stage.count > 0)
     .sort((a, b) => b.count - a.count)
     .map((stage, index) => ({
@@ -73,21 +78,24 @@ export default function ManagementCharts({
               : palette[index % palette.length],
     }));
 
-  const accounted = stages.reduce(
+  const accounted = knownStages.reduce(
     (sum, stage) => sum + stage.count,
     0
   );
 
   // LEADS QUE NO COINCIDAN CON ETAPAS CONOCIDAS
 
-  if (data.totalLeads > accounted) {
-    stages.push({
-      id: -1,
-      name: "Otras etapas",
-      count: data.totalLeads - accounted,
-      color: "#94a3b8",
-    });
-  }
+  const stages = data.totalLeads > accounted
+    ? [
+        ...knownStages,
+        {
+          id: -1,
+          name: "Otras etapas",
+          count: data.totalLeads - accounted,
+          color: "#94a3b8",
+        },
+      ]
+    : knownStages;
 
   const total = stages.reduce(
     (sum, stage) => sum + stage.count,
@@ -96,16 +104,20 @@ export default function ManagementCharts({
 
   // GENERACIÓN DEL GRÁFICO DE DONA
 
-  let accumulated = 0;
+  const segments = stages.map((stage, index) => {
+    const previousCount = stages
+      .slice(0, index)
+      .reduce((sum, item) => sum + item.count, 0);
 
-  const segments = stages.map(stage => {
-    const start = accumulated;
-
-    accumulated += total
-      ? (stage.count / total) * 100
+    const start = total
+      ? (previousCount / total) * 100
       : 0;
 
-    return `${stage.color} ${start}% ${accumulated}%`;
+    const end = total
+      ? ((previousCount + stage.count) / total) * 100
+      : 0;
+
+    return `${stage.color} ${start}% ${end}%`;
   });
 
   const gradient = segments.length
