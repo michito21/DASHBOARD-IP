@@ -45,7 +45,7 @@ interface KommoEvent {
 // VALIDACIÓN DEL PERIODO
 // ========================================
 
-export async function getOverview(
+function getDashboardPeriod(
   requestedFrom?: string,
   requestedTo?: string
 ) {
@@ -116,19 +116,25 @@ export async function getOverview(
     Date.now() / 300000
   );
 
-  return getCachedOverview(
-    dateFrom,
-    dateTo,
-    today,
-    cacheWindow
+  return { dateFrom, dateTo, today, cacheWindow };
+}
+
+export async function getOverview(
+  requestedFrom?: string,
+  requestedTo?: string
+) {
+  const period = getDashboardPeriod(requestedFrom, requestedTo);
+  const base = await getCachedBase(
+    period.dateFrom, period.dateTo, period.today, period.cacheWindow
   );
+  return base.overview;
 }
 
 // ========================================
 // CONSULTA PRINCIPAL CON CACHÉ
 // ========================================
 
-async function getCachedOverview(
+async function getCachedBase(
   dateFrom: string,
   dateTo: string,
   today: string,
@@ -196,7 +202,9 @@ async function getCachedOverview(
         KOMMO_CONFIG.pipelineId &&
       lead.created_at >= from &&
       lead.created_at <= to
-  );
+  ).map(({ id, pipeline_id, status_id, created_at, updated_at }) => ({
+    id, pipeline_id, status_id, created_at, updated_at,
+  }));
 
   console.log(
     `[Kommo] Leads del periodo: ${leads.length}`
@@ -383,48 +391,6 @@ async function getCachedOverview(
   });
 
   // ======================================
-  // DISTRIBUCIÓN Y EQUIDAD DE ASESORES
-  // ======================================
-
-  const assignments = await getAssignmentSummary(
-    leads,
-    from,
-    to,
-    dateFrom,
-    dateTo
-  );
-
-  // ======================================
-  // RESPUESTA DE PROSPECTOS Y ASESORES
-  // ======================================
-
-  let response: Awaited<
-    ReturnType<typeof getResponseMetrics>
-  > | null = null;
-
-  try {
-
-    response = await getResponseMetrics(
-      leads,
-      events,
-      stages,
-      from,
-      to
-    );
-
-  } catch (error) {
-
-    console.error(
-      "Error al obtener métricas de respuesta:",
-
-      error instanceof Error
-        ? error.message
-        : "Error desconocido"
-    );
-
-  }
-
-  // ======================================
   // TIEMPO DE PROCESAMIENTO
   // ======================================
 
@@ -433,14 +399,14 @@ async function getCachedOverview(
   ).toFixed(2);
 
   console.log(
-    `[Kommo] Dashboard procesado en ${elapsed} segundos.`
+    `[Kommo] Base comercial procesada en ${elapsed} segundos.`
   );
 
   // ======================================
   // RESULTADO FINAL
   // ======================================
 
-  return {
+  const overview = {
 
     // INDICADORES COMERCIALES
 
@@ -468,14 +434,6 @@ async function getCachedOverview(
 
     flow: flow.summary,
 
-    // GESTIÓN DE ASESORES
-
-    assignments,
-
-    // ATENCIÓN COMERCIAL
-
-    response,
-
     // INFORMACIÓN DEL PERIODO
 
     dateFrom,
@@ -484,7 +442,75 @@ async function getCachedOverview(
 
     today,
 
+    cacheWindow,
+
     updatedAt: new Date().toISOString(),
 
   };
+
+  // Los registros de Kommo permanecen en el servidor.
+  return { overview, leads, events, from, to };
+}
+
+async function getCachedAssignments(
+  leads: Lead[],
+  from: number,
+  to: number,
+  dateFrom: string,
+  dateTo: string
+) {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 300, expire: 600 });
+  cacheTag("kommo-overview");
+  console.log("[Kommo] Cargando asignaciones");
+  return getAssignmentSummary(leads, from, to, dateFrom, dateTo);
+}
+
+async function getCachedResponse(
+  leads: Lead[],
+  events: KommoEvent[],
+  stages: { id: number; name: string }[],
+  from: number,
+  to: number
+) {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 300, expire: 600 });
+  cacheTag("kommo-overview");
+  console.log("[Kommo] Cargando eventos de mensajes");
+  return getResponseMetrics(leads, events, stages, from, to);
+}
+
+export type DashboardModule = "assignments" | "response";
+
+export async function getDashboardModule(
+  module: DashboardModule,
+  requestedFrom: string,
+  requestedTo: string,
+  requestedWindow: number
+) {
+  const period = getDashboardPeriod(requestedFrom, requestedTo);
+  if (
+    period.dateFrom !== requestedFrom ||
+    period.dateTo !== requestedTo ||
+    !Number.isSafeInteger(requestedWindow) ||
+    requestedWindow > period.cacheWindow ||
+    requestedWindow < period.cacheWindow - 12
+  ) {
+    return null;
+  }
+  const base = await getCachedBase(
+    period.dateFrom, period.dateTo, period.today, requestedWindow
+  );
+  // Solo se transfieren datos agregados al navegador.
+  const leads = base.leads;
+  if (module === "assignments") {
+    return getCachedAssignments(
+      leads, base.from, base.to, period.dateFrom, period.dateTo
+    );
+  }
+  return getCachedResponse(
+    leads, base.events,
+    base.overview.stages.map(({ id, name }) => ({ id, name })),
+    base.from, base.to
+  );
 }

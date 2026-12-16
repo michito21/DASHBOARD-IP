@@ -37,6 +37,9 @@ import ResponsePanel, {
 } from "./ResponsePanel";
 
 import type { getOverview } from "@/lib/metrics/overview";
+import type { getAssignmentSummary } from "@/lib/metrics/assignments";
+import type { getResponseMetrics } from "@/lib/metrics/response";
+import { useDashboardModule } from "./useDashboardModule";
 
 type Overview = Awaited<ReturnType<typeof getOverview>>;
 
@@ -77,6 +80,41 @@ function getSnapshot() {
   }
 }
 
+function DashboardModuleStatus({
+  loading, error, onRetry,
+}: {
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+}) {
+  if (loading) {
+    return (
+      <div role="status" className="space-y-3 p-6">
+        <p className="flex items-center gap-2 text-sm text-slate-500">
+          <RefreshCw size={16} className="animate-spin" />
+          Consultando información en Kommo...
+        </p>
+        <div className="h-16 animate-pulse rounded-lg bg-slate-100" />
+      </div>
+    );
+  }
+  if (!error) {
+    return <p className="p-6 text-sm text-slate-500">Pendiente de consulta.</p>;
+  }
+  return (
+    <div role="alert" className="p-6">
+      <p className="text-sm text-slate-600">{error}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium hover:bg-slate-100"
+      >
+        Reintentar módulo
+      </button>
+    </div>
+  );
+}
+
 // ========================================
 // COMPONENTE PRINCIPAL
 // ========================================
@@ -94,6 +132,27 @@ export default function OverviewPanel({
 
   const [pending, startTransition] =
     useTransition();
+
+  const query = new URLSearchParams({
+    from: data.dateFrom,
+    to: data.dateTo,
+    window: String(data.cacheWindow),
+    revision: data.updatedAt,
+  }).toString();
+
+  const assignments = useDashboardModule<
+    Awaited<ReturnType<typeof getAssignmentSummary>>
+  >(
+    `/api/dashboard/module?${query}&module=assignments`,
+    activeView === "asesores"
+  );
+
+  const response = useDashboardModule<
+    Awaited<ReturnType<typeof getResponseMetrics>>
+  >(
+    `/api/dashboard/module?${query}&module=response`,
+    activeView === "general" || activeView === "atencion"
+  );
 
   // ======================================
   // CONFIGURACIÓN DE ETAPAS OCULTAS
@@ -188,13 +247,17 @@ export default function OverviewPanel({
     {
       label: "Tasa de respuesta",
 
-      value: data.response?.contacted
-        ? `${data.response.responseRate}%`
+      value: response.data?.contacted
+        ? `${response.data.responseRate}%`
         : "—",
 
-      description: data.response
-        ? `${data.response.responded} de ${data.response.contacted} contactados`
-        : "Información no disponible",
+      description: response.data
+        ? `${response.data.responded} de ${response.data.contacted} contactados`
+        : response.loading
+          ? "Consultando respuestas..."
+          : response.error
+            ? "Consulta no disponible"
+            : "Abre Atención comercial",
 
       icon: MessageCircle,
 
@@ -671,9 +734,15 @@ export default function OverviewPanel({
           defaultOpen={true}
         >
 
-          <AssignmentPanel
-            data={data.assignments}
-          />
+          {assignments.data ? (
+            <AssignmentPanel data={assignments.data} />
+          ) : (
+            <DashboardModuleStatus
+              loading={assignments.loading}
+              error={assignments.error}
+              onRetry={assignments.retry}
+            />
+          )}
 
         </DashboardAccordion>
 
@@ -685,7 +754,7 @@ export default function OverviewPanel({
 
       <div hidden={activeView !== "atencion"}>
 
-        {data.response ? (
+        {response.data ? (
 
           <>
 
@@ -698,7 +767,7 @@ export default function OverviewPanel({
             >
 
               <ResponsePanel
-                data={data.response}
+                data={response.data}
               />
 
             </DashboardAccordion>
@@ -712,7 +781,7 @@ export default function OverviewPanel({
             >
 
               <ResponseTimePanel
-                data={data.response}
+                data={response.data}
               />
 
             </DashboardAccordion>
@@ -723,33 +792,15 @@ export default function OverviewPanel({
 
           <DashboardAccordion
             title="Respuesta comercial"
-            description="Información temporalmente no disponible"
+            description="Consulta independiente de mensajes"
             defaultOpen={true}
           >
 
-            <div className="p-6">
-
-              <p className="text-sm text-slate-500">
-
-                No fue posible recuperar los eventos
-                de mensajes.
-
-              </p>
-
-              <button
-                type="button"
-                disabled={pending}
-                onClick={handleRefresh}
-                className="mt-4 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium hover:bg-slate-100 disabled:opacity-50"
-              >
-
-                {pending
-                  ? "Consultando..."
-                  : "Reintentar consulta"}
-
-              </button>
-
-            </div>
+            <DashboardModuleStatus
+              loading={response.loading}
+              error={response.error}
+              onRetry={response.retry}
+            />
 
           </DashboardAccordion>
 
